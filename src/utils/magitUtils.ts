@@ -156,7 +156,11 @@ export default class MagitUtils {
   public static async magitStatusAndUpdate(repository: MagitRepository) {
     let updatedRepository = await Status.internalMagitStatus(repository.uri, repository.gitRepository);
     magitRepositories.set(updatedRepository.uri.fsPath, updatedRepository);
-    views.forEach(view => view.needsUpdate && repoFsPathFromMagitUri(view.uri) === updatedRepository.uri.fsPath ? view.update(updatedRepository) : undefined);
+    // Updates are fire-and-forget; catch so one failing view doesn't surface
+    // as an unhandled rejection on every refresh.
+    views.forEach(view => view.needsUpdate && repoFsPathFromMagitUri(view.uri) === updatedRepository.uri.fsPath
+      ? Promise.resolve(view.update(updatedRepository)).catch(e => console.error(`update ${view.constructor.name} failed`, e))
+      : undefined);
   }
 
   public static magitAnythingModified(repository: MagitRepository): boolean {
