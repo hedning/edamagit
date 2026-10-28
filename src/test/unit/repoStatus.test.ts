@@ -117,6 +117,19 @@ suite('repoStatus', () => {
         { name: 'fork', fetchUrl: 'https://example.com/x.git', pushUrl: 'https://elsewhere.com/x.git', isReadOnly: false },
       ]);
     });
+
+    test('keeps remotes without a url', () => {
+      const out = [
+        'origin\tgit@github.com:foo/bar.git (fetch)',
+        'origin\tgit@github.com:foo/bar.git (push)',
+        'local\t',
+      ].join('\n');
+      const remotes = parseRemotes(out);
+      assert.deepStrictEqual(remotes, [
+        { name: 'origin', fetchUrl: 'git@github.com:foo/bar.git', pushUrl: 'git@github.com:foo/bar.git', isReadOnly: false },
+        { name: 'local', fetchUrl: undefined, pushUrl: undefined, isReadOnly: false },
+      ]);
+    });
   });
 
   suite('parseSubmodulesIni', () => {

@@ -113,16 +113,17 @@ function parseRefLine(line: string, refs: Ref[], remoteHeads: Map<string, string
 }
 
 export function parseRemotes(output: string): Remote[] {
-  // `git remote -v` emits two lines per remote: `<name>\t<url> (fetch|push)`
+  // `git remote -v` emits two lines per remote: `<name>\t<url> (fetch|push)`,
+  // or a bare `<name>\t` for a remote with no url configured
   const map = new Map<string, { fetchUrl?: string; pushUrl?: string }>();
   for (const line of output.split(/\r?\n/)) {
     if (!line) continue;
-    const m = /^(\S+)\t(.+) \((fetch|push)\)$/.exec(line);
+    const m = /^(\S+)\t(?:(.+) \((fetch|push)\))?$/.exec(line);
     if (!m) continue;
     const [, name, url, kind] = m;
     const entry = map.get(name) ?? {};
     if (kind === 'fetch') entry.fetchUrl = url;
-    else entry.pushUrl = url;
+    else if (kind === 'push') entry.pushUrl = url;
     map.set(name, entry);
   }
   return Array.from(map.entries()).map(([name, urls]) => ({
