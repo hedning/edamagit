@@ -14,6 +14,7 @@ import { gitRunInUri, LogLevel } from '../utils/gitRawRunner';
 import { Ref } from '../typings/git';
 import ViewUtils from '../utils/viewUtils';
 import MagitUtils from '../utils/magitUtils';
+import { ErrorMessageView } from './errorMessageView';
 import assert = require('assert');
 
 /** Box drawing chars
@@ -336,7 +337,23 @@ export default class LogView extends DocumentView {
   }
 
   public async update(state: MagitRepository) {
-    const output = await gitRunInUri(state.uri, this.args.concat(this.revs, ['--'], this.paths), {}, LogLevel.Error);
+    const revName = this.revs.join(' ');
+    this.headerText = `Commits in ${revName}`;
+
+    let output;
+    try {
+      output = await gitRunInUri(state.uri, this.args.concat(this.revs, ['--'], this.paths), {}, LogLevel.Error);
+    } catch (error: any) {
+      // Revs live in the URI, so a refresh after e.g. deleting the logged
+      // branch makes `git log` fail. Render the error instead of throwing so
+      // the document (and FS-provider rebuilds) stay alive.
+      this.subViews = [
+        new TextView(this.headerText),
+        new ErrorMessageView(error.stderr ?? error.message ?? String(error)),
+      ];
+      this.triggerUpdate();
+      return;
+    }
 
     const refs = state.remotes.reduce((prev, remote) => remote.branches.concat(prev), state.branches.concat(state.tags));
 
@@ -346,8 +363,6 @@ export default class LogView extends DocumentView {
     }
 
     const logEntries = parseLog(output.stdout);
-    const revName = this.revs.join(' ');
-    this.headerText = `Commits in ${revName}`;
 
     const refMap: { [commit: string]: Ref[] } = {};
 
