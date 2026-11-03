@@ -2,7 +2,9 @@ import { MagitRepository } from '../models/magitRepository';
 import { MenuUtil, MenuState } from '../menu/menu';
 import { gitRunInUri } from '../utils/gitRawRunner';
 import MagitUtils from '../utils/magitUtils';
-import { window } from 'vscode';
+import { TabInputText, window } from 'vscode';
+import { magitRepositories } from '../extension';
+import { asMagitUri, repoFsPathFromMagitUri } from '../common/magitUri';
 import { listWorktrees, Worktree, worktreeDescription } from '../utils/worktreeUtils';
 import { PickMenuItem, PickMenuUtil } from '../menu/pickMenu';
 import { magitStatusForPath } from './statusCommands';
@@ -76,10 +78,9 @@ async function listAndOpenWorktree({ repository }: MenuState) {
 async function removeWorktreeFromMenu({ repository }: MenuState) {
 
   // The main worktree is always listed first and can't be removed
-  const worktrees = (await listWorktrees(repository.uri)).slice(1)
-    .filter(wt => wt.path.fsPath !== repository.uri.fsPath);
+  const worktrees = (await listWorktrees(repository.uri)).slice(1);
   if (worktrees.length === 0) {
-    window.showInformationMessage('No other linked worktrees to remove');
+    window.showInformationMessage('No linked worktrees to remove');
     return;
   }
 
@@ -98,28 +99,47 @@ async function removeWorktreeFromMenu({ repository }: MenuState) {
 export async function removeWorktree(repository: MagitRepository, worktree: Worktree) {
 
   const path = worktree.path.fsPath;
+  const main = repository.worktrees[0] ?? (await listWorktrees(repository.uri))[0];
 
-  if (path === repository.uri.fsPath) {
-    window.showWarningMessage('Cannot remove the current worktree');
+  if (!main || worktree.bare || path === main.path.fsPath) {
+    window.showWarningMessage('Can\'t remove the main worktree');
     return;
   }
 
-  if (!await MagitUtils.confirmAction(`Remove worktree ${path}?`)) return;
+  const isActive = path === repository.uri.fsPath;
+  const prompt = isActive ? `Remove active worktree ${path}?` : `Remove worktree ${path}?`;
+  if (!await MagitUtils.confirmAction(prompt)) return;
+
+  // Run from the main worktree so removing the active one doesn't pull the cwd out from under git
+  const run = (...force: string[]) => gitRunInUri(main.path, ['worktree', 'remove', ...force, path]);
 
   try {
-    return await gitRunInUri(repository.uri, ['worktree', 'remove', path]);
+    await run();
   } catch (error: any) {
     const stderr: string = error.stderr ?? '';
     if (/locked working tree/.test(stderr)) {
-      if (await MagitUtils.confirmAction(`Worktree ${path} is locked, remove anyway?`)) {
-        return gitRunInUri(repository.uri, ['worktree', 'remove', '--force', '--force', path]);
-      }
+      if (!await MagitUtils.confirmAction(`Worktree ${path} is locked, remove anyway?`)) return;
+      await run('--force', '--force');
     } else if (/use --force/.test(stderr)) {
-      if (await MagitUtils.confirmAction(`Worktree ${path} has modified or untracked files, remove anyway?`)) {
-        return gitRunInUri(repository.uri, ['worktree', 'remove', '--force', path]);
-      }
+      if (!await MagitUtils.confirmAction(`Worktree ${path} has modified or untracked files, remove anyway?`)) return;
+      await run('--force');
     } else {
       throw error;
     }
   }
+
+  if (isActive) {
+    await closeMagitViewsFor(path);
+    magitRepositories.delete(path);
+    return magitStatusForPath(main.path);
+  }
+}
+
+async function closeMagitViewsFor(worktreePath: string) {
+  const tabs = window.tabGroups.all.flatMap(group => group.tabs).filter(tab => {
+    if (!(tab.input instanceof TabInputText)) return false;
+    const magitUri = asMagitUri(tab.input.uri);
+    return magitUri !== undefined && repoFsPathFromMagitUri(magitUri) === worktreePath;
+  });
+  await window.tabGroups.close(tabs);
 }

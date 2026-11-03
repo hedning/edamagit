@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import { MagitRepository } from '../models/magitRepository';
 import { magitRepositories, views, gitApi } from '../extension';
 import { window, Uri, commands } from 'vscode';
@@ -154,6 +155,8 @@ export default class MagitUtils {
   }
 
   public static async magitStatusAndUpdate(repository: MagitRepository) {
+    // The worktree may have just been removed (e.g. `x` on the active worktree)
+    if (!fs.existsSync(repository.uri.fsPath)) return;
     let updatedRepository = await Status.internalMagitStatus(repository.uri, repository.gitRepository);
     magitRepositories.set(updatedRepository.uri.fsPath, updatedRepository);
     // Updates are fire-and-forget; catch so one failing view doesn't surface
