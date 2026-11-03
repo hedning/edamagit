@@ -18,6 +18,8 @@ import { RemoteBranchListingView } from '../views/remotes/remoteBranchListingVie
 import * as Constants from '../common/constants';
 import ViewUtils from '../utils/viewUtils';
 import { View } from '../views/general/view';
+import { WorktreeItemView } from '../views/worktrees/worktreeSectionView';
+import { removeWorktree } from './worktreeCommands';
 
 
 export async function magitDiscardAtPoint(repository: MagitRepository, currentView: DocumentView): Promise<any> {
@@ -156,6 +158,10 @@ async function discard(repository: MagitRepository, selection: Selection, select
       const args = ['tag', '--delete', `${tag.name}`];
       return gitRunInUri(repository.uri, args);
     }
+  } else if (selectedView instanceof WorktreeItemView) {
+
+    return removeWorktree(repository, selectedView.worktree);
+
   } else {
     window.setStatusBarMessage('There is no thing at point that could be deleted', Constants.StatusMessageDisplayTimeout);
   }
