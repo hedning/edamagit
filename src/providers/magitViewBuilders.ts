@@ -11,6 +11,7 @@ import { SectionDiff } from '../views/sectionDiffView';
 import { Diff } from '../views/diffView';
 import { StashDetail } from '../views/stashDetailView';
 import { Blame } from '../views/blameView';
+import { DirectoryStatus } from '../views/directoryStatusView';
 
 // Kinds registered here can be restored from URI alone after a window
 // reload (each implements `build`). Kinds that don't appear here
@@ -29,4 +30,5 @@ export function registerMagitViewBuilders(provider: MagitFileSystemProvider): vo
   provider.register(Diff);
   provider.register(StashDetail);
   provider.register(Blame);
+  provider.register(DirectoryStatus);
 }

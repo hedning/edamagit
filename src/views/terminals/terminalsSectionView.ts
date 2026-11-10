@@ -62,6 +62,22 @@ export function terminalsForWorktree(currentRoot: Uri, worktrees: Worktree[]): T
   });
 }
 
+/**
+ * Returns the editor-area terminals whose shell-integration cwd is `dir` or
+ * anywhere below it, regardless of which repositories they sit in.
+ */
+export function terminalsUnderDirectory(dir: Uri): Terminal[] {
+  const dirPath = normalize(dir.fsPath);
+  const editorNames = collectEditorTerminalNames();
+  return window.terminals.filter(t => {
+    if (!isEditorTerminal(t, editorNames)) return false;
+    const cwd = t.shellIntegration?.cwd;
+    if (!cwd) return false;
+    const cwdPath = normalize(cwd.fsPath);
+    return cwdPath === dirPath || cwdPath.startsWith(dirPath + path.sep);
+  });
+}
+
 function isEditorTerminal(t: Terminal, editorNames: Set<string>): boolean {
   // VS Code reconstructs creationOptions without `location` for UI-created
   // terminals, so we can only trust this branch for terminals our extension

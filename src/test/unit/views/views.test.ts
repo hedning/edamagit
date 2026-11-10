@@ -14,6 +14,7 @@ import { CommitSectionView } from '../../../views/commits/commitSectionView';
 import { UnsourcedCommitSectionView } from '../../../views/commits/unsourcedCommitsSectionView';
 import { StashSectionView } from '../../../views/stashes/stashSectionView';
 import { WorktreeSectionView } from '../../../views/worktrees/worktreeSectionView';
+import { RepositoriesSectionView } from '../../../views/directoryStatusView';
 import { SessionFilesSectionView } from '../../../views/sessionFiles/sessionFilesSectionView';
 import { ErrorMessageView } from '../../../views/errorMessageView';
 import MagitStatusView, { MagitStatus } from '../../../views/magitStatusView';
@@ -275,6 +276,22 @@ Worktrees (3)
 * main        aaaaaaa  /repo/main
   feature/x   bbbbbbb  /repo/feat  locked
   (detached)  ccccccc  /repo/dt
+`);
+    });
+  });
+
+  suite('RepositoriesSectionView', () => {
+    test('aligns repository names and shows HEAD', () => {
+      const view = new RepositoriesSectionView([
+        { name: 'edamagit', uri: Uri.file('/src/edamagit'), head: 'develop' },
+        { name: 'x', uri: Uri.file('/src/x'), head: 'abc1234' },
+        { name: 'broken', uri: Uri.file('/src/broken') },
+      ]);
+      assertView(view, `
+Repositories (3)
+  edamagit  develop
+  x         abc1234
+  broken
 `);
     });
   });

@@ -7,6 +7,7 @@ export enum Section {
   Staged = 'Staged changes',
   Stashes = 'Stashes',
   Worktrees = 'Worktrees',
+  Repositories = 'Repositories',
   Terminals = 'Terminals',
   Editing = 'Editing',
   RecentCommits = 'Recent commits',

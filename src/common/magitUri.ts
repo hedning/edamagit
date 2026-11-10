@@ -73,6 +73,14 @@ export function asMagitUri(uri: Uri): MagitUri | undefined {
   return uri as MagitUri;
 }
 
+// The directory status view (for folders outside any git repo) has no backing
+// repository; commands that look up a repo from the editor's URI must skip it.
+export const DirectoryStatusAuthority = 'directory';
+
+export function isDirectoryStatusUri(uri: Uri): boolean {
+  return uri.scheme === MagitUriScheme && uri.authority === DirectoryStatusAuthority;
+}
+
 export function repoUriFromMagitUri(magitUri: MagitUri): Uri {
   const i = magitUri.path.lastIndexOf('/');
   return magitUri.with({

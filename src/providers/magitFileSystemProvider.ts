@@ -30,7 +30,7 @@ export class MagitFileSystemProvider implements FileSystemProvider {
   // across a window reload and `views` is empty.
   private rebuilders: Rebuilder[] = [];
 
-  register(kind: RebuildableViewKind): void {
+  register(kind: Pick<RebuildableViewKind, 'authority' | 'build'>): void {
     this.rebuilders.push({
       authority: kind.authority,
       build: uri => kind.build(uri),
