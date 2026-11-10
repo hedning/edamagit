@@ -2,12 +2,15 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { Uri } from 'vscode';
 import { resolveGitDir } from './gitDir';
+import { gitRunInUri, LogLevel } from './gitRawRunner';
 
 export interface ChildRepo {
   name: string;
   uri: Uri;
-  /** Branch name, or short hash when detached. Undefined if HEAD is unreadable. */
-  head?: string;
+  /** Checked-out branch; undefined when detached or HEAD is unreadable. */
+  branch?: string;
+  /** Last commit on HEAD; undefined for an empty repo or when git fails. */
+  commit?: { hash: string; subject: string };
 }
 
 /**
@@ -33,7 +36,8 @@ export async function listChildRepos(dir: Uri): Promise<ChildRepo[]> {
         return undefined;
       }
       const uri = Uri.file(childPath);
-      return { name: e.name, uri, head: await readHead(uri) };
+      const [branch, commit] = await Promise.all([readBranch(uri), readLastCommit(uri)]);
+      return { name: e.name, uri, branch, commit };
     }));
 
   return repos
@@ -41,13 +45,21 @@ export async function listChildRepos(dir: Uri): Promise<ChildRepo[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-async function readHead(repoRoot: Uri): Promise<string | undefined> {
+async function readBranch(repoRoot: Uri): Promise<string | undefined> {
   try {
     const { gitDir } = await resolveGitDir(repoRoot);
     const head = (await fs.readFile(path.join(gitDir.fsPath, 'HEAD'), 'utf8')).trim();
-    const ref = head.match(/^ref:\s*refs\/heads\/(.+)$/);
-    if (ref) return ref[1];
-    return head.slice(0, 7) || undefined;
+    return head.match(/^ref:\s*refs\/heads\/(.+)$/)?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+async function readLastCommit(repoRoot: Uri): Promise<ChildRepo['commit']> {
+  try {
+    const { stdout } = await gitRunInUri(repoRoot, ['log', '-1', '--format=%H%x00%s'], {}, LogLevel.None);
+    const [hash, subject] = stdout.trimEnd().split('\0');
+    return hash ? { hash, subject: subject ?? '' } : undefined;
   } catch {
     return undefined;
   }

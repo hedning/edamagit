@@ -281,16 +281,18 @@ Worktrees (3)
   });
 
   suite('RepositoriesSectionView', () => {
-    test('aligns repository names and shows HEAD', () => {
+    test('aligns name and branch columns and shows the last commit', () => {
       const view = new RepositoriesSectionView([
-        { name: 'edamagit', uri: Uri.file('/src/edamagit'), head: 'develop' },
-        { name: 'x', uri: Uri.file('/src/x'), head: 'abc1234' },
+        { name: 'edamagit', uri: Uri.file('/src/edamagit'), branch: 'develop', commit: { hash: 'aaaaaaaaaa', subject: 'Fix thing' } },
+        { name: 'x', uri: Uri.file('/src/x'), commit: { hash: 'bbbbbbbbbb', subject: 'Detached work' } },
+        { name: 'empty', uri: Uri.file('/src/empty'), branch: 'main' },
         { name: 'broken', uri: Uri.file('/src/broken') },
       ]);
       assertView(view, `
-Repositories (3)
-  edamagit  develop
-  x         abc1234
+Repositories (4)
+  edamagit  develop     aaaaaaa Fix thing
+  x         (detached)  bbbbbbb Detached work
+  empty     main
   broken
 `);
     });

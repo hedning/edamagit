@@ -1,13 +1,15 @@
 import * as path from 'path';
 import { Uri } from 'vscode';
-import { MagitUriScheme, MagitLanguageId } from '../common/constants';
+import { MagitUriScheme, MagitLanguageId, SemanticTokenTypes } from '../common/constants';
 import { DirectoryStatusAuthority, MagitUri, repoUriFromMagitUri } from '../common/magitUri';
 import { magitConfig } from '../extension';
 import { ChildRepo, listChildRepos } from '../utils/directoryRepos';
 import { DocumentView } from './general/documentView';
 import { LineBreakView } from './general/lineBreakView';
 import { Section, SectionHeaderView } from './general/sectionHeader';
-import { TextView, UnclickableTextView } from './general/textView';
+import { UnclickableTextView } from './general/textView';
+import { SemanticTextView, Token } from './general/semanticTextView';
+import GitTextUtils from '../utils/gitTextUtils';
 import { View } from './general/view';
 import { TerminalsSectionView, terminalsUnderDirectory } from './terminals/terminalsSectionView';
 
@@ -58,17 +60,30 @@ export class RepositoriesSectionView extends View {
   constructor(repos: ChildRepo[]) {
     super();
     const nameWidth = Math.max(0, ...repos.map(r => r.name.length));
+    const branchWidth = Math.max(0, ...repos.map(r => branchLabel(r).length));
     this.subViews = [
       new SectionHeaderView(Section.Repositories, repos.length),
-      ...repos.map(r => new RepositoryItemView(r, nameWidth)),
+      ...repos.map(r => new RepositoryItemView(r, nameWidth, branchWidth)),
     ];
   }
 }
 
-export class RepositoryItemView extends TextView {
-  constructor(public repo: ChildRepo, nameWidth: number) {
-    super(`  ${repo.name.padEnd(nameWidth)}  ${repo.head ?? ''}`.trimEnd());
+export class RepositoryItemView extends SemanticTextView {
+  constructor(public repo: ChildRepo, nameWidth: number, branchWidth: number) {
+    super();
+    const label = branchLabel(repo);
+    const padding = ' '.repeat(branchWidth - label.length);
+    const commit = repo.commit ? `  ${GitTextUtils.shortHash(repo.commit.hash)} ${GitTextUtils.shortCommitMessage(repo.commit.subject)}` : '';
+    this.content = label ? [
+      `  ${repo.name.padEnd(nameWidth)}  `,
+      repo.branch ? new Token(label, SemanticTokenTypes.RefName) : label,
+      commit ? padding + commit : '',
+    ] : [`  ${repo.name}`];
   }
+}
+
+function branchLabel(repo: ChildRepo): string {
+  return repo.branch ?? (repo.commit ? '(detached)' : '');
 }
 
 export const DirectoryStatus = {
