@@ -10,7 +10,7 @@ import { RefType, Repository } from '../typings/git';
 import { PickMenuItem, PickMenuUtil } from '../menu/pickMenu';
 import GitTextUtils from '../utils/gitTextUtils';
 import * as Constants from '../common/constants';
-import { asMagitUri, MagitUri, repoFsPathFromMagitUri, repoUriFromMagitUri } from '../common/magitUri';
+import { asMagitUri, isDirectoryStatusUri, MagitUri, repoFsPathFromMagitUri, repoUriFromMagitUri } from '../common/magitUri';
 
 export default class MagitUtils {
 
@@ -40,6 +40,10 @@ export default class MagitUtils {
   }
 
   public static async getCurrentMagitRepo(uri?: Uri): Promise<MagitRepository | undefined> {
+
+    // A directory status view is outside any repo; don't fall through to the
+    // repo picker / `git init` prompt in discoverRepo.
+    if (uri && isDirectoryStatusUri(uri)) return undefined;
 
     let magitRepository = this.getCurrentMagitRepoNO_STATUS(uri);
 

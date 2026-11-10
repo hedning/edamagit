@@ -22,6 +22,8 @@ import { scheduleForgeStatusAsync, forgeStatusCached } from '../forge';
 import { diffToMagitChanges } from '../utils/diffParser';
 import { resolveGitDir } from '../utils/gitDir';
 import { listWorktrees } from '../utils/worktreeUtils';
+import DirectoryStatusView, { DirectoryStatus } from '../views/directoryStatusView';
+import { isDirectoryStatusUri, MagitUri, repoUriFromMagitUri } from '../common/magitUri';
 import {
   readPorcelainStatus,
   readRefs,
@@ -45,19 +47,19 @@ export async function openTerminal(repository: MagitRepository): Promise<void> {
 }
 
 /**
- * If an editor-area terminal is the active tab, return its worktree root.
+ * If an editor-area terminal is the active tab, return its cwd.
  * Panel terminals are intentionally ignored — they don't appear in tabGroups,
  * so we only react to terminals the user opened "in editor area".
  */
-async function activeEditorTerminalWorktreeRoot(): Promise<Uri | undefined> {
+function activeEditorTerminalCwd(): Uri | undefined {
   const activeTab = window.tabGroups.activeTabGroup.activeTab;
   if (!(activeTab?.input instanceof TabInputTerminal)) return undefined;
+  return window.activeTerminal?.shellIntegration?.cwd;
+}
 
-  const cwd = window.activeTerminal?.shellIntegration?.cwd;
-  if (!cwd) return undefined;
-
+async function gitToplevel(dir: Uri): Promise<Uri | undefined> {
   try {
-    const result = await gitRunInUri(cwd, ['rev-parse', '--show-toplevel'], {}, LogLevel.None);
+    const result = await gitRunInUri(dir, ['rev-parse', '--show-toplevel'], {}, LogLevel.None);
     const top = result.stdout.replace(Constants.FinalLineBreakRegex, '');
     return top ? Uri.file(top) : undefined;
   } catch {
@@ -65,14 +67,48 @@ async function activeEditorTerminalWorktreeRoot(): Promise<Uri | undefined> {
   }
 }
 
+/**
+ * The directory to show a directory status view for when the user's focus is
+ * outside any git repository: the workspace folder holding the active file
+ * (or its parent directory), or the first workspace folder when there's no
+ * file editor. Undefined when that location is inside a repo.
+ */
+async function nonGitStatusDirectory(uri: Uri | undefined): Promise<Uri | undefined> {
+  let dir: Uri | undefined;
+  if (uri?.scheme === 'file') {
+    if (await gitToplevel(Uri.file(path.dirname(uri.fsPath)))) return undefined;
+    dir = workspace.getWorkspaceFolder(uri)?.uri ?? Uri.file(path.dirname(uri.fsPath));
+  } else {
+    dir = workspace.workspaceFolders?.[0]?.uri;
+  }
+  if (!dir || await gitToplevel(dir)) return undefined;
+  return dir;
+}
+
+export async function magitDirectoryStatus(directory: Uri): Promise<any> {
+  const uri = DirectoryStatus.buildUri(directory);
+  const cached = views.get(uri.toString());
+  if (cached instanceof DirectoryStatusView) {
+    await cached.update();
+    return ViewUtils.showView(uri, cached);
+  }
+  const view = await DirectoryStatus.build(uri);
+  if (view) return ViewUtils.showView(uri, view);
+}
+
 export async function magitStatus(): Promise<any> {
 
-  const terminalWorktree = await activeEditorTerminalWorktreeRoot();
-  if (terminalWorktree) {
-    return magitStatusForPath(terminalWorktree);
+  const editor = window.activeTextEditor;
+
+  if (editor && isDirectoryStatusUri(editor.document.uri)) {
+    return magitDirectoryStatus(repoUriFromMagitUri(editor.document.uri as MagitUri));
   }
 
-  const editor = window.activeTextEditor;
+  const terminalCwd = activeEditorTerminalCwd();
+  if (terminalCwd) {
+    const terminalWorktree = await gitToplevel(terminalCwd);
+    return terminalWorktree ? magitStatusForPath(terminalWorktree) : magitDirectoryStatus(terminalCwd);
+  }
 
   let repository = MagitUtils.getCurrentMagitRepoNO_STATUS(editor?.document.uri);
 
@@ -101,6 +137,9 @@ export async function magitStatus(): Promise<any> {
     magitRepositories.set(repository.uri.fsPath, repository);
 
   } else {
+    const directory = await nonGitStatusDirectory(editor?.document.uri);
+    if (directory) return magitDirectoryStatus(directory);
+
     // TODO: Maybe call new func MagitUtils.discoverRepo_Status instead to avoid double tapping "getCurrentMagitRepoNO_STATUS"
     repository = await MagitUtils.getCurrentMagitRepo(editor?.document.uri);
   }

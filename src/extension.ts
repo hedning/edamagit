@@ -56,6 +56,8 @@ import { SymbolProvider } from './providers/symbolProvider';
 import { GitHistoryFileSystemProvider } from './providers/gitHistoryFileSystemProvider';
 import { GitCommitFolding, GitSymbolProvider } from './providers/gitProviders';
 import { WorktreeStatusBar } from './providers/worktreeStatusBar';
+import DirectoryStatusView from './views/directoryStatusView';
+import { onDirectoryView, directoryVisitAtPoint, directoryRefresh } from './commands/directoryStatusCommands';
 
 class MagitFolding implements vscode.FoldingRangeProvider {
   onDidChangeFoldingRanges?: vscode.Event<void> | undefined;
@@ -249,6 +251,10 @@ export async function activate(context: ExtensionContext) {
         const magitUri = asMagitUri(editor.document.uri);
         if (!magitUri) continue;
         const view = views.get(editor.document.uri.toString());
+        if (view instanceof DirectoryStatusView) {
+          view.update();
+          continue;
+        }
         if (!(view instanceof MagitStatusView)) continue;
         const repo = magitRepositories.get(repoFsPathFromMagitUri(magitUri));
         if (repo) view.update(repo);
@@ -270,7 +276,7 @@ export async function activate(context: ExtensionContext) {
     commands.registerTextEditorCommand('magit.dispatch', CommandPrimer.primeRepo(magitDispatch, false)),
 
     commands.registerTextEditorCommand('magit.commit', CommandPrimer.primeRepo(magitCommit)),
-    commands.registerTextEditorCommand('magit.refresh', CommandPrimer.primeRepo(magitRefresh)),
+    commands.registerTextEditorCommand('magit.refresh', onDirectoryView(directoryRefresh, CommandPrimer.primeRepo(magitRefresh))),
     commands.registerTextEditorCommand('magit.pulling', CommandPrimer.primeRepo(pulling)),
     commands.registerTextEditorCommand('magit.pushing', CommandPrimer.primeRepo(pushing)),
     commands.registerTextEditorCommand('magit.stashing', CommandPrimer.primeRepo(stashing)),
@@ -299,8 +305,8 @@ export async function activate(context: ExtensionContext) {
     commands.registerTextEditorCommand('magit.unstage-all', CommandPrimer.primeRepo(magitUnstageAll)),
     commands.registerTextEditorCommand('magit.visit-file-at-rev', CommandPrimer.primeRepo(magitOpenFileAtRevision)),
 
-    commands.registerTextEditorCommand('magit.visit-at-point', CommandPrimer.primeRepoAndView(magitVisitAtPoint, false)),
-    commands.registerTextEditorCommand('magit.visit-at-point-in-ref', CommandPrimer.primeRepoAndView(magitVisitAtPointInref, false)),
+    commands.registerTextEditorCommand('magit.visit-at-point', onDirectoryView(directoryVisitAtPoint(true), CommandPrimer.primeRepoAndView(magitVisitAtPoint, false))),
+    commands.registerTextEditorCommand('magit.visit-at-point-in-ref', onDirectoryView(directoryVisitAtPoint(false), CommandPrimer.primeRepoAndView(magitVisitAtPointInref, false))),
     commands.registerTextEditorCommand('magit.apply-at-point', CommandPrimer.primeRepoAndView(magitApplyEntityAtPoint)),
     commands.registerTextEditorCommand('magit.discard-at-point', CommandPrimer.primeRepoAndView(magitDiscardAtPoint)),
     commands.registerTextEditorCommand('magit.reverse-at-point', CommandPrimer.primeRepoAndView(reverseAtPoint)),
