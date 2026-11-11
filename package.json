@@ -185,6 +185,10 @@
         "title": "Magit Help"
       },
       {
+        "command": "magit.parent-directory-status",
+        "title": "Magit Status of Parent Directory"
+      },
+      {
         "command": "magit.stashing",
         "title": "Magit Stashing"
       },
@@ -613,6 +617,11 @@
       {
         "command": "magit.refresh",
         "key": "g",
+        "when": "editorTextFocus && editorLangId == 'magit' && vim.mode =~ /^(?!SearchInProgressMode|CommandlineInProgress).*$/"
+      },
+      {
+        "command": "magit.parent-directory-status",
+        "key": ".",
         "when": "editorTextFocus && editorLangId == 'magit' && vim.mode =~ /^(?!SearchInProgressMode|CommandlineInProgress).*$/"
       },
       {

@@ -1,6 +1,6 @@
 import { MagitChange } from '../models/magitChange';
 import * as path from 'path';
-import { workspace, window, Uri, TabInputTerminal } from 'vscode';
+import { workspace, window, Uri, TabInputTerminal, TextEditor } from 'vscode';
 import { magitRepositories, views } from '../extension';
 import FilePathUtils from '../utils/filePathUtils';
 import GitTextUtils from '../utils/gitTextUtils';
@@ -23,7 +23,7 @@ import { diffToMagitChanges } from '../utils/diffParser';
 import { resolveGitDir } from '../utils/gitDir';
 import { listWorktrees } from '../utils/worktreeUtils';
 import DirectoryStatusView, { DirectoryStatus } from '../views/directoryStatusView';
-import { isDirectoryStatusUri, MagitUri, repoUriFromMagitUri } from '../common/magitUri';
+import { asMagitUri, isDirectoryStatusUri, MagitUri, repoUriFromMagitUri } from '../common/magitUri';
 import {
   readPorcelainStatus,
   readRefs,
@@ -94,6 +94,24 @@ export async function magitDirectoryStatus(directory: Uri): Promise<any> {
   }
   const view = await DirectoryStatus.build(uri);
   if (view) return ViewUtils.showView(uri, view);
+}
+
+/**
+ * Show the status of the directory above the current view's repository (or
+ * directory): its repo status when the parent is inside git, otherwise the
+ * directory status view.
+ */
+export async function magitParentDirectoryStatus(editor: TextEditor): Promise<any> {
+  const magitUri = asMagitUri(editor.document.uri);
+  if (!magitUri) return;
+  const current = repoUriFromMagitUri(magitUri);
+  const parent = Uri.file(path.dirname(current.fsPath));
+  if (parent.fsPath === current.fsPath) {
+    window.setStatusBarMessage('Already at the root directory', Constants.StatusMessageDisplayTimeout);
+    return;
+  }
+  const toplevel = await gitToplevel(parent);
+  return toplevel ? magitStatusForPath(toplevel) : magitDirectoryStatus(parent);
 }
 
 export async function magitStatus(): Promise<any> {

@@ -10,7 +10,7 @@ import { GitExtension, API } from './typings/git';
 import { pushing } from './commands/pushingCommands';
 import { branching, showRefs } from './commands/branchingCommands';
 import { magitDispatch, magitHelp } from './commands/helpCommands';
-import { magitStatus, magitRefresh, openTerminal } from './commands/statusCommands';
+import { magitStatus, magitRefresh, openTerminal, magitParentDirectoryStatus } from './commands/statusCommands';
 import { magitOpenFileAtRevision, magitVisitAtPoint, magitVisitAtPointInref } from './commands/visitAtPointCommands';
 import { MagitRepository } from './models/magitRepository';
 import { magitCommit, setCodePath } from './commands/commitCommands';
@@ -271,6 +271,7 @@ export async function activate(context: ExtensionContext) {
 
   context.subscriptions.push(
     commands.registerCommand('magit.status', magitStatus),
+    commands.registerTextEditorCommand('magit.parent-directory-status', magitParentDirectoryStatus),
     commands.registerCommand('magit.find-file', findFile),
     commands.registerTextEditorCommand('magit.help', CommandPrimer.primeRepo(magitHelp, false)),
     commands.registerTextEditorCommand('magit.dispatch', CommandPrimer.primeRepo(magitDispatch, false)),
